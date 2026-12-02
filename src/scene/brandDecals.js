@@ -50,7 +50,8 @@ const aspectOf = (image) => image.naturalWidth / image.naturalHeight;
 
 export function createDecals(assets, keep) {
   const cache = new Map();
-  const material = (key, width, height, draw, { opaque = false } = {}) => {
+  const glowing = [];
+  const material = (key, width, height, draw, { opaque = false, glow = true } = {}) => {
     if (cache.has(key)) return cache.get(key);
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -70,8 +71,10 @@ export function createDecals(assets, keep) {
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
+        ...(glow ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0 } : {}),
       }),
     );
+    if (glow) glowing.push(decal);
     cache.set(key, decal);
     return decal;
   };
@@ -145,7 +148,7 @@ export function createDecals(assets, keep) {
           writeCentered(ctx, NAME_FONT, label, { x: w * (x + 0.2275), y: h * 0.83, maxWidth: w * 0.38, maxSize: h * 0.13 });
         });
       },
-      { opaque: true },
+      { opaque: true, glow: false },
     );
 
   const pumpBody = () =>
@@ -166,7 +169,7 @@ export function createDecals(assets, keep) {
         ctx.fillStyle = '#3a3d42';
         ctx.fillRect(0, h * 0.93, w, h * 0.07);
       },
-      { opaque: true },
+      { opaque: true, glow: false },
     );
 
   const totem = (aspect) =>
@@ -203,5 +206,7 @@ export function createDecals(assets, keep) {
       { opaque: true },
     );
 
-  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem, mercadoLivre };
+  const setGlow = (intensity) => glowing.forEach((decal) => (decal.emissiveIntensity = intensity));
+
+  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem, mercadoLivre, setGlow };
 }

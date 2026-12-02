@@ -6,6 +6,7 @@ import { createBuilder } from './scene/builder.js';
 import { buildBuilding } from './scene/building.js';
 import { buildCanopy } from './scene/canopy.js';
 import { buildForecourt } from './scene/forecourt.js';
+import { createLighting, TIMES_OF_DAY } from './scene/lighting.js';
 import { BAND_COLORS, createMaterials } from './scene/materials.js';
 import { buildNeighbors } from './scene/neighbors.js';
 import { buildOilChange } from './scene/oilChange.js';
@@ -25,8 +26,9 @@ function bake(scene, root, geometries) {
   const merged = [];
   root.traverse((node) => {
     if (!node.isMesh || Array.isArray(node.material) || node.material.transparent) return;
-    const key = node.material.uuid + (node.castShadow ? 'c' : '') + (node.receiveShadow ? 'r' : '');
-    if (!groups.has(key)) groups.set(key, { material: node.material, cast: node.castShadow, receive: node.receiveShadow, list: [] });
+    const variant = node.userData.variant ?? '';
+    const key = node.material.uuid + (node.castShadow ? 'c' : '') + (node.receiveShadow ? 'r' : '') + variant;
+    if (!groups.has(key)) groups.set(key, { material: node.material, cast: node.castShadow, receive: node.receiveShadow, variant, list: [] });
     const geometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
     Object.keys(geometry.attributes)
       .filter((name) => !['position', 'normal', 'uv'].includes(name))
@@ -36,7 +38,7 @@ function bake(scene, root, geometries) {
     merged.push(node);
   });
   merged.forEach((node) => node.parent.remove(node));
-  groups.forEach(({ material, cast, receive, list }) => {
+  groups.forEach(({ material, cast, receive, variant, list }) => {
     const geometry = mergeGeometries(list, false);
     list.forEach((piece) => piece.dispose());
     if (!geometry) return;
@@ -45,11 +47,17 @@ function bake(scene, root, geometries) {
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
     mesh.matrixAutoUpdate = false;
+    if (variant) mesh.userData.variant = variant;
     scene.add(mesh);
   });
 }
 
-export async function createStation(canvas, { reduced = false, touch = false, standalone = false, view = null, band = null } = {}) {
+const LOGO_COUNTS = [1, 2];
+
+export async function createStation(
+  canvas,
+  { reduced = false, touch = false, standalone = false, view = null, band = null, logos = 1, time = 'day' } = {},
+) {
   const assets = await loadBrandAssets();
   const coarse = window.matchMedia('(hover: none)').matches;
 
@@ -57,7 +65,7 @@ export async function createStation(canvas, { reduced = false, touch = false, st
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -65,16 +73,6 @@ export async function createStation(canvas, { reduced = false, touch = false, st
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
-
-  scene.add(new THREE.HemisphereLight(0xeef3ff, 0x9aa3b0, 1.45));
-  const sun = new THREE.DirectionalLight(0xfff4e6, 2.5);
-  sun.position.set(22, 34, 28);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 110 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun);
 
   const disposables = [];
   const keep = (item) => {
@@ -87,7 +85,17 @@ export async function createStation(canvas, { reduced = false, touch = false, st
   const M = createMaterials(keep);
   const decals = createDecals(assets, keep);
   [buildSite, buildBuilding, buildCanopy, buildForecourt, buildOilChange, buildNeighbors].forEach((build) => build(kit, M, decals));
-  M.brandPanel.color.setHex(BAND_COLORS[band] ?? BAND_COLORS.royal);
+  const lighting = createLighting(renderer, scene, M, decals, { coarse });
+  const paintBand = (name) => {
+    const color = BAND_COLORS[name] ?? BAND_COLORS.royal;
+    M.brandPanel.color.setHex(color);
+    M.brandPanel.emissive.setHex(color);
+  };
+  const showLogos = (count) =>
+    scene.traverse((node) => {
+      if (node.userData.variant?.startsWith('logos:')) node.visible = node.userData.variant === `logos:${count}`;
+    });
+  paintBand(band);
 
   const pinned = Boolean(VIEWS[view]);
   const controls = new OrbitControls(camera, canvas);
@@ -166,6 +174,8 @@ export async function createStation(canvas, { reduced = false, touch = false, st
   controls.addEventListener('change', invalidate);
 
   bake(scene, root, kit.geometries);
+  showLogos(LOGO_COUNTS.includes(logos) ? logos : 1);
+  lighting.apply(TIMES_OF_DAY[time] ? time : 'day');
   placeView(pinned ? view : DEFAULT_VIEW, false);
 
   const fitFor = (aspect) => Math.max(1, (1.6 / aspect) ** (standalone ? 0.8 : 0.7)) * (aspect < 1 ? 0.92 : 1);
@@ -220,7 +230,15 @@ export async function createStation(canvas, { reduced = false, touch = false, st
       placeView(name, !reduced && state.running);
     },
     setBandColor(name) {
-      M.brandPanel.color.setHex(BAND_COLORS[name] ?? BAND_COLORS.royal);
+      paintBand(name);
+      invalidate();
+    },
+    setLogoCount(count) {
+      showLogos(LOGO_COUNTS.includes(count) ? count : 1);
+      invalidate();
+    },
+    setTimeOfDay(name) {
+      lighting.apply(name);
       invalidate();
     },
     renderInfo: () => ({ ...renderer.info.render }),
@@ -231,6 +249,7 @@ export async function createStation(canvas, { reduced = false, touch = false, st
       controls.dispose();
       kit.geometries.forEach((geometry) => geometry.dispose());
       disposables.forEach((item) => item.dispose());
+      lighting.dispose();
       renderer.dispose();
     },
   };
