@@ -32,52 +32,102 @@ const canvasTexture = (keep, width, height, draw) => {
   return texture;
 };
 
+const wrapped = (w, h, x, y, draw) =>
+  [-w, 0, w].forEach((dx) => [-h, 0, h].forEach((dy) => draw(x + dx, y + dy)));
+
+const blotches = (ctx, w, h, rand, count, colors, [minR, maxR]) =>
+  Array.from({ length: count }).forEach(() => {
+    const radius = minR + rand() * (maxR - minR);
+    const color = pick(rand, colors);
+    wrapped(w, h, rand() * w, rand() * h, (x, y) => {
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    });
+  });
+
+const cracks = (ctx, w, h, rand, count, color) =>
+  Array.from({ length: count }).forEach(() => {
+    const steps = Array.from({ length: 18 }, () => [(rand() - 0.5) * 16, (rand() - 0.5) * 16]);
+    wrapped(w, h, rand() * w, rand() * h, (x, y) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      steps.reduce(([px, py], [dx, dy]) => {
+        ctx.lineTo(px + dx, py + dy);
+        return [px + dx, py + dy];
+      }, [x, y]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+  });
+
 const concrete = (ctx, w, h) => {
   const rand = seeded(11);
-  ctx.fillStyle = '#d2cbc0';
+  ctx.fillStyle = '#cdc6ba';
   ctx.fillRect(0, 0, w, h);
-  speckle(ctx, w, h, rand, 2600, ['rgba(120,110,95,0.10)', 'rgba(255,255,255,0.18)', 'rgba(150,135,110,0.12)'], 2);
-  Array.from({ length: 5 }).forEach(() => {
-    const x = rand() * w;
-    const y = rand() * h;
-    const stain = ctx.createRadialGradient(x, y, 0, x, y, 30 + rand() * 50);
-    stain.addColorStop(0, 'rgba(150,125,95,0.16)');
-    stain.addColorStop(1, 'rgba(150,125,95,0)');
-    ctx.fillStyle = stain;
-    ctx.fillRect(0, 0, w, h);
-  });
-  ctx.fillStyle = 'rgba(95,88,78,0.55)';
-  ctx.fillRect(0, 0, w, 2);
-  ctx.fillRect(0, 0, 2, h);
+  blotches(ctx, w, h, rand, 46, ['rgba(255,252,245,0.10)', 'rgba(140,128,110,0.08)', 'rgba(175,160,135,0.09)'], [40, 150]);
+  blotches(ctx, w, h, rand, 7, ['rgba(55,50,45,0.16)', 'rgba(70,62,52,0.12)'], [14, 46]);
+  speckle(ctx, w, h, rand, 9000, ['rgba(110,100,88,0.16)', 'rgba(255,255,255,0.22)', 'rgba(150,138,118,0.14)'], 1.6);
+  cracks(ctx, w, h, rand, 4, 'rgba(95,88,78,0.32)');
+  ctx.fillStyle = 'rgba(88,82,72,0.6)';
+  ctx.fillRect(0, 0, w, 3);
+  ctx.fillRect(0, 0, 3, h);
 };
 
 const asphalt = (ctx, w, h) => {
   const rand = seeded(23);
-  ctx.fillStyle = '#5b5e62';
+  ctx.fillStyle = '#505357';
   ctx.fillRect(0, 0, w, h);
-  speckle(ctx, w, h, rand, 3200, ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.16)', 'rgba(120,110,100,0.18)'], 2);
+  blotches(ctx, w, h, rand, 60, ['rgba(255,255,255,0.035)', 'rgba(0,0,0,0.045)', 'rgba(120,112,100,0.05)'], [30, 120]);
+  speckle(ctx, w, h, rand, 14000, ['rgba(210,208,200,0.22)', 'rgba(0,0,0,0.22)', 'rgba(140,128,112,0.24)', 'rgba(90,92,96,0.5)'], 1.6);
+  cracks(ctx, w, h, rand, 3, 'rgba(25,26,28,0.45)');
 };
 
 const grass = (ctx, w, h) => {
   const rand = seeded(37);
-  ctx.fillStyle = '#7ba05b';
+  ctx.fillStyle = '#6f9450';
   ctx.fillRect(0, 0, w, h);
-  speckle(ctx, w, h, rand, 3000, ['#6c934f', '#8db46a', '#5f8746', '#95b874'], 3);
+  blotches(ctx, w, h, rand, 30, ['rgba(150,190,100,0.16)', 'rgba(60,90,40,0.16)', 'rgba(170,160,90,0.12)'], [30, 110]);
+  Array.from({ length: 9000 }).forEach(() => {
+    const x = rand() * w;
+    const y = rand() * h;
+    const angle = rand() * Math.PI * 2;
+    const length = 2 + rand() * 5;
+    ctx.strokeStyle = pick(rand, ['#5e8743', '#87ae62', '#4f7738', '#9cc174', '#77a052']);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+    ctx.stroke();
+  });
 };
 
+const TILES_PER_SIDE = 3;
+
 const wallTile = (ctx, w, h) => {
-  ctx.fillStyle = '#f3f2ee';
+  const rand = seeded(53);
+  const cell = w / TILES_PER_SIDE;
+  ctx.fillStyle = '#d5cfc4';
   ctx.fillRect(0, 0, w, h);
-  const cell = w / 16;
-  Array.from({ length: 256 }, (_, i) => [i % 16, Math.floor(i / 16)])
-    .filter(([x, y]) => (x + y) % 2 === 0)
-    .forEach(([x, y]) => {
-      ctx.fillStyle = '#ebeae5';
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-    });
-  ctx.fillStyle = '#d6ccbd';
-  ctx.fillRect(0, 0, w, 3);
-  ctx.fillRect(0, 0, 3, h);
+  Array.from({ length: TILES_PER_SIDE * TILES_PER_SIDE }, (_, i) => [i % TILES_PER_SIDE, Math.floor(i / TILES_PER_SIDE)]).forEach(([x, y]) => {
+    const tone = 240 + Math.floor(rand() * 10);
+    const face = ctx.createLinearGradient(x * cell, y * cell, (x + 1) * cell, (y + 1) * cell);
+    face.addColorStop(0, `rgb(${tone + 4},${tone + 4},${tone + 2})`);
+    face.addColorStop(1, `rgb(${tone - 6},${tone - 7},${tone - 9})`);
+    ctx.fillStyle = face;
+    ctx.fillRect(x * cell + 2, y * cell + 2, cell - 3, cell - 3);
+  });
+};
+
+const stucco = (ctx, w, h) => {
+  const rand = seeded(61);
+  ctx.fillStyle = '#f4f3ef';
+  ctx.fillRect(0, 0, w, h);
+  blotches(ctx, w, h, rand, 24, ['rgba(255,255,255,0.18)', 'rgba(150,140,120,0.025)'], [20, 80]);
+  speckle(ctx, w, h, rand, 5000, ['rgba(0,0,0,0.035)', 'rgba(255,255,255,0.5)', 'rgba(120,110,95,0.05)'], 1.4);
 };
 
 const mosaic = (ctx, w, h) => {
@@ -142,10 +192,11 @@ export function createSurfaces(keep) {
   const paverWidth = 512;
   const paverHeight = Math.round((paverWidth / (HEX_COLUMNS * 1.5)) * Math.sqrt(3) * HEX_ROWS);
   return {
-    concrete: canvasTexture(keep, 256, 256, concrete),
-    asphalt: canvasTexture(keep, 256, 256, asphalt),
-    grass: canvasTexture(keep, 256, 256, grass),
-    wallTile: canvasTexture(keep, 128, 128, wallTile),
+    concrete: canvasTexture(keep, 512, 512, concrete),
+    asphalt: canvasTexture(keep, 512, 512, asphalt),
+    grass: canvasTexture(keep, 512, 512, grass),
+    wallTile: canvasTexture(keep, 192, 192, wallTile),
+    stucco: canvasTexture(keep, 256, 256, stucco),
     mosaic: canvasTexture(keep, 128, 128, mosaic),
     corrugated: canvasTexture(keep, 32, 4, corrugated),
     pavers: canvasTexture(keep, paverWidth, paverHeight, pavers),
