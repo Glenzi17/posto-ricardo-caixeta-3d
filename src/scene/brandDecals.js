@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { PARTNER_COLORS } from './materials.js';
 
 const ASSETS = '/assets/brand/';
+const MERCADO_LIVRE_LOGO = '/assets/partners/mercado-livre-logo.png';
+const MERCADO_LIVRE_YELLOW = `#${PARTNER_COLORS.mercadoLivre.toString(16).padStart(6, '0')}`;
 const NAME_FONT = '"RCName"';
 const POSTO_FONT = '"RCPosto"';
 const WHITE = '#ffffff';
@@ -8,9 +11,9 @@ const CYAN = '#22b8f0';
 const ROYAL = '#1a37c2';
 const CAP = 0.36;
 
-const loadImage = async (file) => {
+const loadImage = async (src) => {
   const image = new Image();
-  image.src = ASSETS + file;
+  image.src = src;
   await image.decode();
   return image;
 };
@@ -22,11 +25,11 @@ export async function loadBrandAssets() {
   ];
   const [fonts, images] = await Promise.all([
     Promise.all(faces.map((face) => face.load())),
-    Promise.all(['logo-white.svg', 'stripes-white.svg', 'stripes-blue.svg'].map(loadImage)),
+    Promise.all([...['logo-white.svg', 'stripes-white.svg', 'stripes-blue.svg'].map((file) => ASSETS + file), MERCADO_LIVRE_LOGO].map(loadImage)),
   ]);
   fonts.forEach((face) => document.fonts.add(face));
-  const [logo, stripesWhite, stripesBlue] = images;
-  return { logo, stripesWhite, stripesBlue };
+  const [logo, stripesWhite, stripesBlue, mercadoLivre] = images;
+  return { logo, stripesWhite, stripesBlue, mercadoLivre };
 }
 
 const fitFont = (ctx, family, text, maxWidth, maxSize) => {
@@ -183,5 +186,22 @@ export function createDecals(assets, keep) {
       ctx.drawImage(assets.logo, (w - logoWidth) / 2, h * 0.86, logoWidth, logoWidth / logoAspect);
     });
 
-  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem };
+  const mercadoLivre = (aspect) =>
+    material(
+      'partner:mercado-livre',
+      1024,
+      Math.round(1024 / aspect),
+      (ctx, w, h) => {
+        const logoAspect = aspectOf(assets.mercadoLivre);
+        const width = Math.min(w * 0.86, h * 0.64 * logoAspect);
+        const height = width / logoAspect;
+        ctx.fillStyle = MERCADO_LIVRE_YELLOW;
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(assets.mercadoLivre, (w - width) / 2, (h - height) / 2, width, height);
+      },
+      { opaque: true },
+    );
+
+  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem, mercadoLivre };
 }

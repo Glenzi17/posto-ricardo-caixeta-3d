@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createSurfaces, PAVER_TILE } from './surfaces.js';
 
 export const BAND_COLORS = { royal: 0x1a37c2, navy: 0x0d2c91 };
+export const PARTNER_COLORS = { mercadoLivre: 0xffe600 };
 
 export function createMaterials(keep) {
   const surfaces = createSurfaces(keep);
@@ -13,6 +14,7 @@ export function createMaterials(keep) {
 
   return {
     brandPanel: make(BAND_COLORS.royal, { roughness: 0.42 }),
+    mercadoLivrePanel: make(PARTNER_COLORS.mercadoLivre, { roughness: 0.45 }),
     stripeWhite: make(0xffffff, { roughness: 0.45 }),
     silver: make(0xd3d7dc, { roughness: 0.32, metalness: 0.55 }),
     paint: make(0xf2f1ec, { roughness: 0.85 }),

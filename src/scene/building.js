@@ -27,9 +27,9 @@ const UPPER_OPENINGS = [
 ];
 
 const SIGNS = [
-  { text: 'CAMINHONEIRO', x: -4.7, width: 3.1 },
+  { text: 'VESTIÁRIO', x: -4.7, width: 3.1 },
   { text: 'ESCRITÓRIO', x: 3.6, width: 2.3 },
-  { text: 'LANCHONETE', x: 6.95, width: 2.6 },
+  { partner: 'mercadoLivre', x: 6.95, width: 2.6 },
 ];
 
 const SIGN_HEIGHT = 0.62;
@@ -151,9 +151,12 @@ function balcony(kit, M) {
 }
 
 function signage(kit, M, decals, z) {
-  SIGNS.forEach(({ text, x, width }) => {
-    kit.box(width, SIGN_HEIGHT, 0.1, M.brandPanel, [x, SIGN_Y, z + 0.05]);
-    kit.decal(width, SIGN_HEIGHT, decals.sign(text, width / SIGN_HEIGHT), [x, SIGN_Y, z + 0.106], 0);
+  SIGNS.forEach(({ text, partner, x, width }) => {
+    const aspect = width / SIGN_HEIGHT;
+    const panel = partner ? M[`${partner}Panel`] : M.brandPanel;
+    const face = partner ? decals[partner](aspect) : decals.sign(text, aspect);
+    kit.box(width, SIGN_HEIGHT, 0.1, panel, [x, SIGN_Y, z + 0.05]);
+    kit.decal(width, SIGN_HEIGHT, face, [x, SIGN_Y, z + 0.106], 0);
   });
   PLAQUES.forEach((x) => kit.box(0.42, 0.14, 0.02, M.plaque, [x, 2.3, z + 0.01]));
   [8.6, 9.05].forEach((x) => kit.box(0.35, 0.45, 0.12, M.meter, [x, 1.6, z + 0.06]));
