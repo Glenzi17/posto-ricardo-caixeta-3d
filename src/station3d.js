@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createDecals, loadBrandAssets } from './scene/brandDecals.js';
+import { createDecals, DEFAULT_LOGO, loadBrandAssets } from './scene/brandDecals.js';
 import { createBuilder } from './scene/builder.js';
 import { buildBuilding } from './scene/building.js';
 import { buildCanopy } from './scene/canopy.js';
@@ -56,7 +56,7 @@ const LOGO_COUNTS = [1, 2];
 
 export async function createStation(
   canvas,
-  { reduced = false, touch = false, standalone = false, view = null, band = null, logos = 1, time = 'day' } = {},
+  { reduced = false, touch = false, standalone = false, view = null, band = null, logo = DEFAULT_LOGO, logos = 1, time = 'day' } = {},
 ) {
   const assets = await loadBrandAssets();
   const coarse = window.matchMedia('(hover: none)').matches;
@@ -96,6 +96,7 @@ export async function createStation(
       if (node.userData.variant?.startsWith('logos:')) node.visible = node.userData.variant === `logos:${count}`;
     });
   paintBand(band);
+  decals.setLogo(logo);
 
   const pinned = Boolean(VIEWS[view]);
   const controls = new OrbitControls(camera, canvas);
@@ -231,6 +232,10 @@ export async function createStation(
     },
     setBandColor(name) {
       paintBand(name);
+      invalidate();
+    },
+    setLogo(name) {
+      decals.setLogo(name);
       invalidate();
     },
     setLogoCount(count) {

@@ -11,6 +11,12 @@ const CYAN = '#22b8f0';
 const ROYAL = '#1a37c2';
 const CAP = 0.36;
 
+export const LOGOS = {
+  current: { file: 'logo-white.svg', label: 'Nova' },
+  previous: { file: 'logo-previous.svg', label: 'Anterior' },
+};
+export const DEFAULT_LOGO = 'current';
+
 const loadImage = async (src) => {
   const image = new Image();
   image.src = src;
@@ -23,13 +29,16 @@ export async function loadBrandAssets() {
     new FontFace('RCName', `url(${ASSETS}fonts/ArchivoRC-Nome-ExtraBoldItalic-w118.ttf)`),
     new FontFace('RCPosto', `url(${ASSETS}fonts/ArchivoRC-Posto-SemiBoldItalic-w125.ttf)`),
   ];
-  const [fonts, images] = await Promise.all([
+  const names = Object.keys(LOGOS);
+  const [fonts, images, logoImages] = await Promise.all([
     Promise.all(faces.map((face) => face.load())),
-    Promise.all([...['logo-white.svg', 'stripes-white.svg', 'stripes-blue.svg'].map((file) => ASSETS + file), MERCADO_LIVRE_LOGO].map(loadImage)),
+    Promise.all([...['stripes-white.svg', 'stripes-blue.svg'].map((file) => ASSETS + file), MERCADO_LIVRE_LOGO].map(loadImage)),
+    Promise.all(names.map((name) => loadImage(ASSETS + LOGOS[name].file))),
   ]);
   fonts.forEach((face) => document.fonts.add(face));
-  const [logo, stripesWhite, stripesBlue, mercadoLivre] = images;
-  return { logo, stripesWhite, stripesBlue, mercadoLivre };
+  const [stripesWhite, stripesBlue, mercadoLivre] = images;
+  const logos = Object.fromEntries(names.map((name, i) => [name, logoImages[i]]));
+  return { logos, stripesWhite, stripesBlue, mercadoLivre };
 }
 
 const fitFont = (ctx, family, text, maxWidth, maxSize) => {
@@ -51,15 +60,26 @@ const aspectOf = (image) => image.naturalWidth / image.naturalHeight;
 export function createDecals(assets, keep) {
   const cache = new Map();
   const glowing = [];
-  const material = (key, width, height, draw, { opaque = false, glow = true } = {}) => {
+  const redraws = [];
+  const state = { logo: assets.logos[DEFAULT_LOGO] };
+  const material = (key, width, height, draw, { opaque = false, glow = true, dynamic = false } = {}) => {
     if (cache.has(key)) return cache.get(key);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = WHITE;
-    draw(ctx, width, height);
+    const paint = () => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = WHITE;
+      draw(ctx, width, height);
+    };
+    paint();
     const texture = keep(new THREE.CanvasTexture(canvas));
+    if (dynamic)
+      redraws.push(() => {
+        paint();
+        texture.needsUpdate = true;
+      });
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
     const decal = keep(
@@ -79,11 +99,17 @@ export function createDecals(assets, keep) {
     return decal;
   };
 
-  const logoAspect = aspectOf(assets.logo);
+  const logoAspect = Math.max(...Object.values(assets.logos).map(aspectOf));
   const stripesAspect = aspectOf(assets.stripesWhite);
 
+  const drawLogo = (ctx, x, y, width, height) => {
+    const aspect = aspectOf(state.logo);
+    const [w, h] = aspect >= width / height ? [width, width / aspect] : [height * aspect, height];
+    ctx.drawImage(state.logo, x + (width - w) / 2, y + (height - h) / 2, w, h);
+  };
+
   const logo = () =>
-    material('logo', 4096, Math.round(4096 / logoAspect), (ctx, w, h) => ctx.drawImage(assets.logo, 0, 0, w, h));
+    material('logo', 4096, Math.round(4096 / logoAspect), (ctx, w, h) => drawLogo(ctx, 0, 0, w, h), { dynamic: true });
 
   const sign = (text, aspect) =>
     material(`sign:${text}`, 1024, Math.round(1024 / aspect), (ctx, w, h) => {
@@ -186,8 +212,8 @@ export function createDecals(assets, keep) {
         ctx.fillRect(w * 0.2, top + h * 0.065, w * 0.68, h * 0.07);
       });
       const logoWidth = w * 0.88;
-      ctx.drawImage(assets.logo, (w - logoWidth) / 2, h * 0.86, logoWidth, logoWidth / logoAspect);
-    });
+      drawLogo(ctx, (w - logoWidth) / 2, h * 0.86, logoWidth, logoWidth / logoAspect);
+    }, { dynamic: true });
 
   const mercadoLivre = (aspect) =>
     material(
@@ -207,6 +233,10 @@ export function createDecals(assets, keep) {
     );
 
   const setGlow = (intensity) => glowing.forEach((decal) => (decal.emissiveIntensity = intensity));
+  const setLogo = (name) => {
+    state.logo = assets.logos[name] ?? assets.logos[DEFAULT_LOGO];
+    redraws.forEach((redraw) => redraw());
+  };
 
-  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem, mercadoLivre, setGlow };
+  return { logo, logoAspect, sign, oilChange, fuelBox, pumpHead, pumpBody, totem, mercadoLivre, setGlow, setLogo };
 }
