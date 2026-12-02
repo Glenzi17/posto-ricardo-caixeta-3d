@@ -59,7 +59,7 @@ function glazing(kit, M, { x0, x1, y0, y1, z, grid: [columns, rows] }) {
 }
 
 function awning(kit, M, cx, y, width, z) {
-  kit.box(width, 0.04, 0.55, M.awning, [cx, y, z + 0.27], { rotation: [0.35, 0, 0] });
+  kit.box(width, 0.04, 0.55, M.awning, [cx, y, z + 0.27], { rotation: [0.35, 0, 0], round: 0.015 });
   kit.box(width, 0.22, 0.02, M.awning, [cx, y - 0.2, z + 0.53]);
 }
 
@@ -105,7 +105,7 @@ function shell(kit, M) {
   const depth = front - back;
   const cx = (left + right) / 2;
   const cz = (front + back) / 2;
-  kit.box(width, top, depth, M.paint, [cx, top / 2, cz]);
+  kit.box(width, top, depth, M.paint, [cx, top / 2, cz], { round: 0.06 });
   kit.box(width, tileHeight, 0.03, M.wallTile, [cx, tileHeight / 2, front + 0.015]);
   kit.box(width, mosaicHeight, 0.035, M.mosaic, [cx, tileHeight + mosaicHeight / 2, front + 0.0175]);
   [left - 0.015, right + 0.015].forEach((x) => {
@@ -133,20 +133,19 @@ function balcony(kit, M) {
   const balusterHeight = railingHeight - 0.1;
   const balusterY = slabTop + 0.1 + balusterHeight / 2;
 
-  kit.box(length + 0.2, slabHeight, balconyDepth, M.slab, [cx, groundFloor + slabHeight / 2, front + balconyDepth / 2]);
-  SLAB_BEAMS.forEach((x) => kit.box(0.22, 0.3, balconyDepth, M.slab, [x, groundFloor - 0.15, front + balconyDepth / 2]));
+  kit.box(length + 0.2, slabHeight, balconyDepth, M.slab, [cx, groundFloor + slabHeight / 2, front + balconyDepth / 2], { round: 0.05 });
+  SLAB_BEAMS.forEach((x) => kit.box(0.22, 0.3, balconyDepth, M.slab, [x, groundFloor - 0.15, front + balconyDepth / 2], { round: 0.04 }));
 
-  kit.box(length, 0.05, 0.06, M.railing, [cx, railTop, edge]);
-  kit.box(length, 0.04, 0.04, M.railing, [cx, slabTop + 0.1, edge]);
+  const along = { segments: 10, rotation: [0, 0, Math.PI / 2] };
+  const across = { segments: 10, rotation: [Math.PI / 2, 0, 0] };
+  const baluster = (x, z) => kit.cylinder(0.011, 0.011, balusterHeight, M.railing, [x, balusterY, z], { segments: 6 });
+  kit.cylinder(0.03, 0.03, length, M.railing, [cx, railTop, edge], along);
+  kit.cylinder(0.018, 0.018, length, M.railing, [cx, slabTop + 0.1, edge], along);
   const count = Math.round(length / 0.12);
-  Array.from({ length: count + 1 }, (_, i) => left + (i * length) / count).forEach((x) =>
-    kit.box(0.022, balusterHeight, 0.022, M.railing, [x, balusterY, edge]),
-  );
+  Array.from({ length: count + 1 }, (_, i) => left + (i * length) / count).forEach((x) => baluster(x, edge));
   [left, right].forEach((x) => {
-    kit.box(0.06, 0.05, balconyDepth, M.railing, [x, railTop, front + balconyDepth / 2]);
-    Array.from({ length: 9 }, (_, i) => front + 0.1 + i * 0.12).forEach((z) =>
-      kit.box(0.022, balusterHeight, 0.022, M.railing, [x, balusterY, z]),
-    );
+    kit.cylinder(0.03, 0.03, balconyDepth, M.railing, [x, railTop, front + balconyDepth / 2], across);
+    Array.from({ length: 9 }, (_, i) => front + 0.1 + i * 0.12).forEach((z) => baluster(x, z));
   });
 }
 
@@ -155,11 +154,11 @@ function signage(kit, M, decals, z) {
     const aspect = width / SIGN_HEIGHT;
     const panel = partner ? M[`${partner}Panel`] : M.brandPanel;
     const face = partner ? decals[partner](aspect) : decals.sign(text, aspect);
-    kit.box(width, SIGN_HEIGHT, 0.1, panel, [x, SIGN_Y, z + 0.05]);
+    kit.box(width, SIGN_HEIGHT, 0.1, panel, [x, SIGN_Y, z + 0.05], { round: 0.025 });
     kit.decal(width, SIGN_HEIGHT, face, [x, SIGN_Y, z + 0.106], 0);
   });
   PLAQUES.forEach((x) => kit.box(0.42, 0.14, 0.02, M.plaque, [x, 2.3, z + 0.01]));
-  [8.6, 9.05].forEach((x) => kit.box(0.35, 0.45, 0.12, M.meter, [x, 1.6, z + 0.06]));
+  [8.6, 9.05].forEach((x) => kit.box(0.35, 0.45, 0.12, M.meter, [x, 1.6, z + 0.06], { round: 0.02 }));
 }
 
 export function buildBuilding(kit, M, decals) {
