@@ -8,11 +8,13 @@ export const CANOPY = {
   trussBottom: 7.5,
   logoHeight: 0.8,
   columns: [
-    { x: -3.2, z: 3.5 },
-    { x: 8.5, z: 3.5 },
+    { x: -3.2, z: 4.6 },
+    { x: 8.5, z: 4.6 },
   ],
   trussX: [-12.25, -8.2, -4.1, 0, 4.1, 8.2, 12.25],
-  trussZ: [-7, -1, 3.5, 7],
+  trussZ: [-7, -1, 4.6, 7],
+  lights: { x: [-10.2, -2.05, 6.15], z: [1.8, 5.8] },
+  frontLogos: { 1: [0], 2: [-6.25, 6.25] },
 };
 
 export const BUILDING = {
@@ -34,7 +36,7 @@ export const ISLAND_HEIGHT = 0.2;
 export const ISLANDS = [
   {
     x: -3.2,
-    z: 3.5,
+    z: 4.6,
     length: 7,
     depth: 1.3,
     pumps: [
@@ -48,7 +50,7 @@ export const ISLANDS = [
   },
   {
     x: 8.5,
-    z: 3.5,
+    z: 4.6,
     length: 6,
     depth: 1.3,
     pumps: [{ x: 7, fuel: 'diesel' }],
@@ -68,12 +70,22 @@ export const OIL_CHANGE = {
 
 export const TOTEM = { x: 11.2, z: 8.9 };
 
+export const STREET_SKEW = 0.3;
+export const STREET_ANGLE = Math.atan(STREET_SKEW);
+
 export const SITE = {
-  plate: { minX: -34, maxX: 34, minZ: -26, maxZ: 28 },
-  forecourt: { minX: -24, maxX: 16, minZ: -8, maxZ: 9.5 },
+  plate: { minX: -51, maxX: 40, minZ: -26, maxZ: 28 },
+  forecourt: { minX: -19.5, minZ: -8, maxZ: 9.5 },
   sidewalk: { minZ: 9.5, maxZ: 12.4 },
   avenue: { minZ: 12.4, maxZ: 21.4 },
-  sideStreet: { minX: 16, maxX: 23 },
+  sideStreets: {
+    lourencoPierrotte: { leftKerbX: -37.3 },
+    mariaBatistaSilva: { leftKerbX: 18.5 },
+  },
+  streetWidth: 7.3,
+  streetSidewalk: 2,
   planter: { minX: 1.5, maxX: 15, minZ: 8.3, maxZ: 9.5, height: 0.12 },
   palm: { x: 14.6, z: 8.9 },
 };
+
+export const kerbX = (frontX, z) => frontX + STREET_SKEW * (z - SITE.sidewalk.minZ);
