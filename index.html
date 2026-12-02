@@ -21,6 +21,18 @@
       <span class="mq__back">Posto Ricardo Caixeta</span>
       <span class="mq__hint small" id="hint">Arraste para girar · role para aproximar</span>
     </header>
+    <nav class="mq__tools" aria-label="Controles da maquete">
+      <div class="mq__group" role="group" aria-label="Vista">
+        <button type="button" class="mq__btn" data-view="front" aria-pressed="false">Frente</button>
+        <button type="button" class="mq__btn" data-view="corner" aria-pressed="false">Esquina</button>
+        <button type="button" class="mq__btn" data-view="side" aria-pressed="false">Rua lateral</button>
+        <button type="button" class="mq__btn" data-view="oil" aria-pressed="false">Troca de óleo</button>
+      </div>
+      <div class="mq__group" role="group" aria-label="Cor da faixa">
+        <button type="button" class="mq__btn" data-band="royal" aria-pressed="false"><span class="mq__swatch mq__swatch--royal" aria-hidden="true"></span>Royal</button>
+        <button type="button" class="mq__btn" data-band="navy" aria-pressed="false"><span class="mq__swatch mq__swatch--navy" aria-hidden="true"></span>Marinho</button>
+      </div>
+    </nav>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>
